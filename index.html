@@ -70,6 +70,9 @@ main{padding:12px 16px 80px;max-width:1500px;margin:0 auto}
 .opt{display:flex;flex-direction:column;gap:6px}
 .lv .opt button.pv{min-height:38px;padding:6px 8px;text-align:center;font-weight:700;font-size:14px;border-radius:10px;background:var(--paper)}
 .lane .ll{position:absolute;left:2px;top:-2px;font-size:11px;font-weight:900;color:var(--muted);background:var(--bg);padding:0 4px;border-radius:4px;z-index:3}
+.syncctl{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:10px;padding:2px 4px;background:var(--paper);font-size:13px;font-weight:700}
+.syncctl button{border:0;background:var(--bg);border-radius:8px;min-height:34px;padding:2px 8px;font-weight:700}
+.syncctl .v{min-width:56px;text-align:center}
 .joinbox{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--paper);border:2px solid var(--accent);border-radius:16px;padding:12px 14px;margin:6px 0 14px}
 .joinbox .note{font-size:13px;color:var(--muted)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:60;padding:16px}
@@ -215,6 +218,7 @@ footer.help{max-width:980px;margin:20px auto;color:var(--muted);font-size:13px;l
         <label class="chk"><input type="checkbox" data-trk="click">박자 소리</label>
         <label class="lbl" for="tVol">음량</label>
         <input type="range" id="tVol" min="0" max="100" value="80" style="width:110px">
+        <span class="syncctl" data-sync></span>
       </div>
       <div class="spacer"></div>
       <div class="tgroup">
@@ -239,6 +243,7 @@ footer.help{max-width:980px;margin:20px auto;color:var(--muted);font-size:13px;l
       <div class="seg" id="sZoom"><button type="button" data-z="-1">가−</button><button type="button" data-z="1">가+</button></div>
       <label class="chk"><input type="checkbox" id="sFollow" checked>자동 넘김</label>
       <label class="chk" title="이어폰을 끼고 내 파트 소리를 들어요"><input type="checkbox" id="sSound">🎧 내 파트 소리</label>
+      <span class="syncctl" data-sync></span>
       <div class="spacer"></div>
       <div class="where" id="sWhere"></div>
     </div>
@@ -587,7 +592,14 @@ function songNow(){return songAt(elapsedAt(performance.now()));}
 const sched = {lastE:null, tracks:{drums:true,bass:true,pad:true,lead:true,click:false}, partEvs:[], partOn:false, bgmOn:false, extra:[]};
 const LOOK = 0.16;
 function lowerBound(arr,beat){let lo=0,hi=arr.length;while(lo<hi){const m=(lo+hi)>>1;if(arr[m].beat<beat)lo=m+1;else hi=m;}return lo;}
-function eToCtx(e){const perf=clock.t0+(e-clock.e0)/rate()*1000;return AU.ctx.currentTime+(perf-performance.now())/1000;}
+function outLat(){const c=AU.ctx; if(!c) return 0.05; const l=(c.baseLatency||0)+(c.outputLatency||0); return Math.max(0.01,Math.min(0.5,l||0.05));}
+/* 소리가 실제로 스피커에서 나오는 시각에 맞춰 예약 (출력 지연 보정) */
+function eToCtx(e){
+  const perf=clock.t0+(e-clock.e0)/rate()*1000; const c=AU.ctx;
+  let ts=null; try{ts=c.getOutputTimestamp&&c.getOutputTimestamp();}catch(err){}
+  if(ts&&ts.performanceTime>0&&ts.contextTime>0&&Math.abs(c.currentTime-ts.contextTime)<1) return ts.contextTime+(perf-ts.performanceTime)/1000;
+  return c.currentTime+(perf-performance.now())/1000-outLat();
+}
 function emitRange(s0,s1,eStart){
   const list=[];
   if(sched.bgmOn) for(const k in sched.tracks) if(sched.tracks[k]) list.push([k,BGM[k]]);
@@ -619,7 +631,7 @@ function schedRange(e0,e1){
 }
 function schedTick(){
   if(!AU.ctx || !clock.playing || !(sched.bgmOn||sched.partOn)){ sched.lastE=null; return; }
-  const now=performance.now(); const e1=elapsedAt(now+LOOK*1000);
+  const now=performance.now(); const e1=elapsedAt(now+(LOOK+outLat())*1000);
   const e0 = sched.lastE==null ? elapsedAt(now) : sched.lastE;
   if(e1>e0) schedRange(e0,e1);
   sched.lastE=Math.max(e1, e0);
@@ -638,6 +650,7 @@ const UI = {
   canTeach:false,
   part:load('part',null),    // {id,level}
   view:load('view2','flow'),
+  syncMs:load('syncMs',0),
   zoom:load('zoom',1),
   follow:true,
   tView:load('tView2','all'),
@@ -1036,7 +1049,7 @@ function where(pos){
 function frame(){
   requestAnimationFrame(frame);
   const now=performance.now();
-  const e=elapsedAt(now);
+  const e=elapsedAt(now-(UI.syncMs||0));
   let pos=songAt(e);
   // 끝까지 갔을 때
   if(clock.playing && !clock.loop && pos>=TOTAL){
@@ -1118,7 +1131,7 @@ function tPlay(){
   clock.loop=loopRange();
   if(clock.loop && (S<clock.loop.a||S>=clock.loop.b)) S=clock.loop.a;
   clock.playing=true; anchorNow(S,$('tCount').checked?3:0);
-  clock.t0=performance.now()+80;
+  clock.t0=performance.now()+120+outLat()*1000;
   bumpVer(); stopAll(); broadcast(); refreshTButtons();
 }
 function tPause(){
@@ -1336,7 +1349,7 @@ function updateSolo(){
   $('sSolo').classList.toggle('hidden',!show);
 }
 /* 혼자 연습 조작 */
-function localPlay(){ensureAudio(); if(clock.playing) return; let S=clock.S; if(S>=TOTAL-0.01) S=0; clock.loop=null; clock.tempo=+$('oTempo').value||DEFAULT_TEMPO; clock.playing=true; anchorNow(S,3); clock.t0=performance.now()+80; bumpVer(); stopAll();}
+function localPlay(){ensureAudio(); if(clock.playing) return; let S=clock.S; if(S>=TOTAL-0.01) S=0; clock.loop=null; clock.tempo=+$('oTempo').value||DEFAULT_TEMPO; clock.playing=true; anchorNow(S,3); clock.t0=performance.now()+120+outLat()*1000; bumpVer(); stopAll();}
 function localPause(S){ if(S==null) S=songNow(); clock.playing=false; anchorNow(S,0); bumpVer(); stopAll(); if(S===0) UI.lastRow=-1; }
 
 /* 학생 입장 안내 (반 코드, QR) */
@@ -1409,6 +1422,14 @@ function init(){
   buildHear();
   $('tViewMode').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;UI.tViewMode=b.dataset.v;setSeg('tViewMode','v',UI.tViewMode);drawScore();});
   $('tFold').addEventListener('click',()=>{const f=document.body.classList.toggle('fold');$('tFold').textContent=f?'▼ 펼치기':'▲ 접기';if(UI.render&&UI.render.layoutFlow)UI.render.layoutFlow();});
+  // 악보 타이밍 미세 조절 (기기마다 저장)
+  const syncShow=()=>{for(const el of document.querySelectorAll('[data-sync] .v')){const v=UI.syncMs;el.textContent=(v>0?'+':'')+(v/1000).toFixed(3).replace(/0+$/,'').replace(/\.$/,'')+'초';}};
+  for(const box of document.querySelectorAll('[data-sync]')){
+    box.innerHTML='<span title="소리보다 악보가 빠르면 늦추기, 느리면 당기기">악보 타이밍</span><button type="button" data-d="-25">◀ 당기기</button><span class="v"></span><button type="button" data-d="25">늦추기 ▶</button>';
+    box.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;UI.syncMs=Math.max(-500,Math.min(500,UI.syncMs+(+b.dataset.d)));store('syncMs',UI.syncMs);syncShow();});
+    box.querySelector('.v').addEventListener('dblclick',()=>{UI.syncMs=0;store('syncMs',0);syncShow();});
+  }
+  syncShow();
   $('tJoin').addEventListener('click',openJoin);
   $('jClose').addEventListener('click',()=>$('joinModal').classList.add('hidden'));
   $('joinModal').addEventListener('click',ev=>{if(ev.target===$('joinModal'))$('joinModal').classList.add('hidden');});
