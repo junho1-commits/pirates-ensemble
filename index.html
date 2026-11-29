@@ -58,7 +58,7 @@ main{padding:12px 16px 80px;max-width:1500px;margin:0 auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:var(--shadow)}
 .card .hd{display:flex;align-items:center;gap:10px;margin-bottom:10px}
-.badge{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-weight:900;color:#fff;font-size:18px;flex:none}
+.badge{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-weight:900;color:#fff;font-size:18px;flex:none;letter-spacing:-.06em}
 .card .nm{font-weight:900;font-size:19px}
 .lv{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .lv button{border:1.5px solid var(--line);background:var(--bg);border-radius:14px;padding:10px;text-align:left;min-height:72px}
@@ -429,17 +429,50 @@ function buildBars(m){
     if(s.key==='intro') return l<3?(t?`X:2 X:1 X:2 X:1`:`X:2 X:2 X:2`):(t?`r:3 r:1 X:1 X:1`:`r:4 X:1 X:1`);
     return B.mel[i].split(/\s+/).map(x=>{const [p,d]=x.split(':');return (p==='r'?'r':'X')+':'+d;}).join(' ');
   });
-  B.melR = B.mel.slice();            // 리코더 도전 = 주선율 (B에서 쉼)
+  B.melR = B.mel.slice();            // 리코더 1 도전 = 주선율 (B에서 쉼)
+  B.r2H  = harmonyBars(B.mel);       // 리코더 2 도전 = 주선율 아래 3도
+  B.r2E  = gen((i)=> i===LAST ? endHit(R2E_NOTES[i]) : `${R2E_NOTES[i]}:6`); // 리코더 2 기본 = 마디마다 긴 화음음
   for(const key in ORCH){
     const o=ORCH[key]; if(!B[key]) continue;
     B[key]=B[key].map((str,i)=>{ const sec=secOf(i); return ((o.secs&&o.secs.includes(sec.key))||(o.bars&&o.bars.includes(i)))?'r:6':str; });
   }
   return B;
 }
+/* ---- 리코더 2 (화음 성부) ---- */
+const STEPNAME='CDEFGAB';
+const nameOf=st=>STEPNAME[((st%7)+7)%7]+Math.floor(st/7);
+// 화음 구성음 (G#은 리코더가 어려워 빼고 E 화음은 미·시만)
+const CT={Am:'ACE',C:'CEG',G:'GBD',F:'FAC',Dm:'DFA',E:'EB',Em:'EGB'};
+const isCT=(st,c)=>CT[c].includes(STEPNAME[((st%7)+7)%7]);
+const R2_LOW=28; // 낮은 도(C4)
+function harmonyBars(melBars){
+  return melBars.map((str,i)=>{
+    const c=CHORDS[i]; let pos=0;
+    if(i===0) harmonyBars.prev=null;
+    return str.trim().split(/\s+/).map(tok=>{
+      const [p,dS]=tok.split(':'); const d=+dS; const here=pos; pos+=d;
+      if(p==='r') return tok;
+      const st=stepOf(p); let h=st-2;              // 기본: 3도 아래
+      if(d>=2 || here===0){                         // 4분음표 이상·첫 박은 화음음 (3도 → 6도 → 4도 → 5도 순)
+        for(const k of [2,5,3,4]){ const t=st-k; if(t>=R2_LOW && isCT(t,c)){h=t;break;} }
+      }
+      else { // 8분음표: 앞 음이 여전히 잘 어울리면(3·5·6·8도) 그대로 두어 덜 움직이게
+        const pv=harmonyBars.prev; if(pv!=null && [2,4,5,7].includes(st-pv) && pv>=R2_LOW) h=pv;
+      }
+      if(h<R2_LOW) h=st;
+      harmonyBars.prev=h;
+      return nameOf(h)+':'+d;
+    }).join(' ');
+  });
+}
+// 리코더 2 기본: 미(E4)~시(B4) 사이 화음음 중 앞 음과 가까운 음
+const R2E_NOTES=(()=>{let prev=33; return CHORDS.map(c=>{let best=null;for(let t=30;t<=34;t++) if(isCT(t,c)&&(best===null||Math.abs(t-prev)<Math.abs(best-prev))) best=t; prev=best; return nameOf(best);});})();
+
 /* 편성표: 이 파트가 쉬는 구간. 영상(초등 6학년 교실 합주)의 흐름을 참고:
    전주는 타악기가 먼저 → 3마디부터 바이올린·실로폰, B는 실로폰·현악기·피아노만(조용히), B′부터 모두 */
 const ORCH = {
   melR:{secs:['B1']}, melE:{secs:['B1']},
+  r2H:{secs:['B1']}, r2E:{secs:['B1'],bars:[0,1,2,3]},
   vlnE:{bars:[0,1]}, xyE:{bars:[0,1]}, xyH:{bars:[0,1]},
   tbE:{secs:['B1']}, tbH:{secs:['B1']}, csE:{secs:['B1']}, csH:{secs:['B1']},
 };
@@ -471,9 +504,12 @@ const INSTR = [
   {id:'piano',name:'피아노',badge:'피',color:'#2563eb',voice:'piano',
     easy:{desc:'오른손 주선율',staves:[['treble','mel']]},
     hard:{desc:'양손: 주선율 + 왼손 베이스',staves:[['treble','mel'],['bass','lh']]}},
-  {id:'recorder',name:'리코더',badge:'리',color:'#16a34a',voice:'recorder',
+  {id:'recorder',name:'리코더 1',badge:'리1',color:'#16a34a',voice:'recorder',
     easy:{desc:'주선율 (높은 레까지)',staves:[['treble','melE']]},
     hard:{desc:'주선율 전체 (높은 미·파 포함)',staves:[['treble','melR']]}},
+  {id:'recorder2',name:'리코더 2',badge:'리2',color:'#65a30d',voice:'recorder',
+    easy:{desc:'마디마다 긴 음으로 화음 받치기',staves:[['treble','r2E']]},
+    hard:{desc:'주선율 아래 3도 화음 (같은 리듬)',staves:[['treble','r2H']]}},
   {id:'violin',name:'바이올린',badge:'바',color:'#b45309',voice:'violin',
     easy:{desc:'개방현 (솔·레·라·미 줄)',staves:[['treble','vlnE']]},
     hard:{desc:'주선율',staves:[['treble','mel']]}},
@@ -626,8 +662,10 @@ function partEvents(id,level){
 /* 교사용 총보: 모든 악기 */
 const SCORE_ALL = [
   {clef:'treble',key:'mel', inst:'piano',   voice:'piano',   label:'주선율',      sub:'피아노·바이올린 도전'},
-  {clef:'treble',key:'melR',inst:'recorder',voice:'recorder',label:'리코더 도전'},
-  {clef:'treble',key:'melE',inst:'recorder',voice:'recorder',label:'리코더 기본'},
+  {clef:'treble',key:'melR',inst:'recorder',voice:'recorder',label:'리코더1 도전'},
+  {clef:'treble',key:'melE',inst:'recorder',voice:'recorder',label:'리코더1 기본'},
+  {clef:'treble',key:'r2H', inst:'recorder2',voice:'recorder',label:'리코더2 도전'},
+  {clef:'treble',key:'r2E', inst:'recorder2',voice:'recorder',label:'리코더2 기본'},
   {clef:'treble',key:'vlnE',inst:'violin',  voice:'violin',  label:'바이올린 기본'},
   {clef:'treble',key:'xyE', inst:'xylo',    voice:'xylo',    label:'실로폰 기본'},
   {clef:'treble',key:'xyH', inst:'xylo',    voice:'xylo',    label:'실로폰 도전'},
@@ -1019,7 +1057,7 @@ function drawScore(){
   UI.lastBar=-1; UI.lastRow=-1; UI.renderW=box.clientWidth;
   const isPerc=cs.staves.some(s=>s.clef==='perc');
   $('legend').innerHTML = cs.staves.length>2
-    ? '총보: 위에서부터 주선율 → 리코더 → 바이올린 → 실로폰 → 피아노 왼손 → 탬버린 → 캐스터네츠 · ✕ = 치기 · ◆〰 = 흔들기 · 계이름 위 점(•) = 높은 음'
+    ? '총보: 위에서부터 주선율 → 리코더 1 → 리코더 2 → 바이올린 → 실로폰 → 피아노 왼손 → 탬버린 → 캐스터네츠 · ✕ = 치기 · ◆〰 = 흔들기 · 계이름 위 점(•) = 높은 음'
     : isPerc
     ? '✕ = 치기 · ◆〰 = 흔들기 · 빨갛게 바뀌는 곳이 지금 칠 곳이에요.'
     : '계이름 위 점(•) = 높은 음 · 빨갛게 바뀌는 음이 지금 연주할 음이에요. 위쪽 주황 글씨는 화음 이름이에요.';
