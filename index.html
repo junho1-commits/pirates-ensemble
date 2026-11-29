@@ -73,6 +73,12 @@ main{padding:12px 16px 80px;max-width:1500px;margin:0 auto}
 .syncctl{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:10px;padding:2px 4px;background:var(--paper);font-size:13px;font-weight:700}
 .syncctl button{border:0;background:var(--bg);border-radius:8px;min-height:34px;padding:2px 8px;font-weight:700}
 .syncctl .v{min-width:56px;text-align:center}
+.rest-note{display:inline-block;margin-left:10px;background:var(--navy);color:var(--paper);border-radius:8px;padding:2px 10px;font-size:15px}
+table.orch{border-collapse:collapse;width:100%;font-size:14px}
+table.orch th,table.orch td{border:1px solid var(--line);padding:6px 8px;text-align:center;white-space:nowrap}
+table.orch th:first-child,table.orch td:first-child{text-align:left;font-weight:900}
+table.orch td.on{background:var(--hl);font-weight:900}
+table.orch td.part{background:color-mix(in srgb,var(--hl) 45%,transparent)}
 .joinbox{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--paper);border:2px solid var(--accent);border-radius:16px;padding:12px 14px;margin:6px 0 14px}
 .joinbox .note{font-size:13px;color:var(--muted)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:60;padding:16px}
@@ -183,7 +189,7 @@ footer.help{max-width:980px;margin:20px auto;color:var(--muted);font-size:13px;l
 <body>
 <header class="top" id="hdr">
   <div class="bar1">
-    <div class="brand">🏴‍☠️ 캐러비안의 해적 <small>우리 반 합주 · 가단조 · 3/4박자</small></div>
+    <div class="brand">🏴‍☠️ 캐러비안의 해적 <small id="brandSub">우리 반 합주 · 가단조 · 3/4박자</small></div>
     <div class="spacer"></div>
     <span class="pill" id="conn"><span class="dot"></span><span id="connTxt">연결 확인 중…</span></span>
     <button class="btn sm hidden" id="roleBtn" type="button"></button>
@@ -198,12 +204,13 @@ footer.help{max-width:980px;margin:20px auto;color:var(--muted);font-size:13px;l
         <button class="btn big" id="tRew" type="button">⏮ 처음으로</button>
       </div>
       <div class="tgroup">
+        <div class="seg" id="tMeter" title="박자 바꾸기"><button type="button" data-m="34" class="on">3/4</button><button type="button" data-m="68">6/8</button></div>
         <label class="lbl" for="tTempo">빠르기</label>
         <select class="sel" id="tTempo"></select>
         <label class="lbl" for="tSec">구간</label>
         <select class="sel" id="tSec"></select>
         <label class="chk"><input type="checkbox" id="tLoop">구간 반복</label>
-        <label class="chk"><input type="checkbox" id="tCount" checked>준비 박(3박)</label>
+        <label class="chk"><input type="checkbox" id="tCount" checked>준비 박(1마디)</label>
       </div>
       <div class="where" id="tWhere"></div>
       <button class="btn primary hidden" id="tJoin" type="button">📱 학생 입장 안내</button>
@@ -226,6 +233,7 @@ footer.help{max-width:980px;margin:20px auto;color:var(--muted);font-size:13px;l
         <select class="sel" id="tView"></select>
         <div class="seg" id="tViewMode"><button type="button" data-v="flow" class="on">가로 흐름</button><button type="button" data-v="staff">줄 악보</button><button type="button" data-v="block">블록</button></div>
         <button class="btn sm" id="tFold" type="button" title="조작판을 접어 악보를 크게 봐요">▲ 접기</button>
+        <button class="btn sm" id="tOrch" type="button">📋 편성표</button>
         <button class="btn sm" id="tCode" type="button" title="연결이 안 되는 학생 기기용">🔢 시작 코드</button>
         <span class="codebox hidden" id="tCodeBox"></span>
       </div>
@@ -252,9 +260,10 @@ footer.help{max-width:980px;margin:20px auto;color:var(--muted);font-size:13px;l
       <button class="btn sm primary" id="oPlay" type="button">▶ 시작</button>
       <button class="btn sm" id="oPause" type="button">⏸ 멈춤</button>
       <button class="btn sm" id="oRew" type="button">⏮ 처음</button>
+      <div class="seg" id="oMeter" title="박자 바꾸기"><button type="button" data-m="34" class="on">3/4</button><button type="button" data-m="68">6/8</button></div>
       <select class="sel" id="oTempo" aria-label="빠르기"></select>
       <span class="note">선생님 화면의 시작 코드:</span>
-      <input class="codein" id="oCode" inputmode="numeric" maxlength="5" placeholder="12345" aria-label="시작 코드">
+      <input class="codein" id="oCode" inputmode="numeric" maxlength="6" placeholder="312345" aria-label="시작 코드">
       <button class="btn sm" id="oCodeGo" type="button">맞추기</button>
       <span class="note" id="oCodeMsg"></span>
     </div>
@@ -284,6 +293,14 @@ footer.help{max-width:980px;margin:20px auto;color:var(--muted);font-size:13px;l
   </section>
 </main>
 <div id="overlay" class="hidden"></div>
+<div id="orchModal" class="modal hidden" role="dialog" aria-label="편성표">
+  <div class="mbox" style="max-width:860px">
+    <h2>편성표 · 언제 누가 연주하나요?</h2>
+    <p>● 연주 · ◐ 일부 마디만 · – 쉼. 초등학교 반 합주 영상의 흐름(전주는 타악기부터, B는 실로폰·현악기 중심, 끝은 모두)을 참고했어요.</p>
+    <div style="overflow-x:auto"><table class="orch" id="orchTable"></table></div>
+    <div style="text-align:right;margin-top:14px"><button class="btn primary" id="oClose" type="button">닫기</button></div>
+  </div>
+</div>
 <div id="joinModal" class="modal hidden" role="dialog" aria-label="학생 입장 안내">
   <div class="mbox">
     <h2>학생 입장 안내</h2>
@@ -334,23 +351,44 @@ const NBARS = SECTIONS[SECTIONS.length-1].end;
 const TOTAL = NBARS*3; // 박(4분음표) 단위
 function secOf(bar){for(const s of SECTIONS) if(bar<s.end) return s; return SECTIONS[SECTIONS.length-1];}
 
-// 주선율
-const P1  = ["A4:2 A4:2 A4:1 B4:1","C5:2 C5:2 C5:1 D5:1","B4:2 B4:2 A4:1 G4:1","A4:3 r:1 E4:1 G4:1"];
-const P3  = ["A4:2 A4:2 A4:1 C5:1","D5:2 D5:2 D5:1 E5:1","F5:2 F5:2 E5:1 D5:1","E5:1 A4:3 A4:1 B4:1"];
-const P3e = ["A4:2 A4:2 A4:1 C5:1","D5:2 D5:2 D5:2","C5:2 C5:2 B4:2","C5:1 A4:3 A4:1 B4:1"];
-const P4  = ["C5:2 C5:2 D5:2","E5:1 A4:3 A4:1 C5:1","B4:2 B4:2 C5:1 A4:1"];
-const P4e = ["C5:2 C5:2 D5:2","C5:1 A4:3 A4:1 C5:1","B4:2 B4:2 C5:1 A4:1"];
-const END_PICK = "B4:4 E4:1 G4:1", END_HOME = "A4:6";
-const MB = ["A4:4 C5:2","B4:4 D5:2","C5:2 B4:2 A4:2","E4:6",
-            "A4:4 C5:2","B4:4 D5:2","B4:2 C5:2 D5:2","B4:6",
-            "C5:1 C5:1 C5:2 A4:2","D5:1 D5:1 D5:2 B4:2","C5:2 B4:2 A4:2","A4:4 C5:2",
-            "D5:2 C5:2 A4:2","B4:6","A4:4 G4:1 E4:1"];
-const INTRO_M = ["r:6","r:6","r:6","r:4 E4:1 G4:1"];
-const CODA_M = ["C5:6","D5:6","B4:6","A4:2 r:2 r:2"];
-function aSec(easy,end){return [...P1,...P1,...(easy?P3e:P3),...(easy?P4e:P4),end];}
-function bSec(end){return [...MB,end];}
-function melodyBars(easy){
-  return [...INTRO_M, ...aSec(easy,END_PICK), ...aSec(easy,END_HOME), ...bSec("A4:6"), ...bSec("A4:4 E4:1 G4:1"), ...aSec(easy,END_HOME), ...CODA_M];
+// 박자: '34' = 3/4, '68' = 6/8 (두 박자 모두 한 마디 = 8분음표 6개)
+let METER = '34';
+const MELO = {
+  '34': {
+    P1 : ["A4:2 A4:2 A4:1 B4:1","C5:2 C5:2 C5:1 D5:1","B4:2 B4:2 A4:1 G4:1","A4:3 r:1 E4:1 G4:1"],
+    P3 : ["A4:2 A4:2 A4:1 C5:1","D5:2 D5:2 D5:1 E5:1","F5:2 F5:2 E5:1 D5:1","E5:1 A4:3 A4:1 B4:1"],
+    P3e: ["A4:2 A4:2 A4:1 C5:1","D5:2 D5:2 D5:2","C5:2 C5:2 B4:2","C5:1 A4:3 A4:1 B4:1"],
+    P4 : ["C5:2 C5:2 D5:2","E5:1 A4:3 A4:1 C5:1","B4:2 B4:2 C5:1 A4:1"],
+    P4e: ["C5:2 C5:2 D5:2","C5:1 A4:3 A4:1 C5:1","B4:2 B4:2 C5:1 A4:1"],
+    END_PICK:"B4:4 E4:1 G4:1", END_HOME:"A4:6",
+    MB : ["A4:4 C5:2","B4:4 D5:2","C5:2 B4:2 A4:2","E4:6",
+          "A4:4 C5:2","B4:4 D5:2","B4:2 C5:2 D5:2","B4:6",
+          "C5:1 C5:1 C5:2 A4:2","D5:1 D5:1 D5:2 B4:2","C5:2 B4:2 A4:2","A4:4 C5:2",
+          "D5:2 C5:2 A4:2","B4:6","A4:4 G4:1 E4:1"],
+    B_END1:"A4:6", B_END2:"A4:4 E4:1 G4:1",
+    INTRO:["r:6","r:6","r:6","r:4 E4:1 G4:1"],
+    CODA :["C5:6","D5:6","B4:6","A4:2 r:2 r:2"],
+  },
+  '68': { // 원곡처럼 '길게-짧게'(♩♪) 흔들리는 리듬
+    P1 : ["A4:2 A4:1 A4:2 B4:1","C5:2 C5:1 C5:2 D5:1","B4:2 B4:1 A4:2 G4:1","A4:3 r:1 E4:1 G4:1"],
+    P3 : ["A4:2 A4:1 A4:2 C5:1","D5:2 D5:1 D5:2 E5:1","F5:2 F5:1 E5:2 D5:1","E5:1 A4:2 r:1 A4:1 B4:1"],
+    P3e: ["A4:2 A4:1 A4:2 C5:1","D5:2 D5:1 D5:2 D5:1","C5:2 C5:1 B4:3","C5:1 A4:2 r:1 A4:1 B4:1"],
+    P4 : ["C5:2 C5:1 D5:3","E5:1 A4:2 r:1 A4:1 C5:1","B4:2 B4:1 C5:2 A4:1"],
+    P4e: ["C5:2 C5:1 D5:3","C5:1 A4:2 r:1 A4:1 C5:1","B4:2 B4:1 C5:2 A4:1"],
+    END_PICK:"B4:3 r:1 E4:1 G4:1", END_HOME:"A4:6",
+    MB : ["A4:3 C5:3","B4:3 D5:3","C5:2 B4:1 A4:3","E4:6",
+          "A4:3 C5:3","B4:3 D5:3","B4:2 C5:1 D5:3","B4:6",
+          "C5:2 C5:1 C5:2 A4:1","D5:2 D5:1 D5:2 B4:1","C5:2 B4:1 A4:3","A4:3 C5:3",
+          "D5:2 C5:1 A4:3","B4:6","A4:3 G4:2 E4:1"],
+    B_END1:"A4:6", B_END2:"A4:3 r:1 E4:1 G4:1",
+    INTRO:["r:6","r:6","r:6","r:3 r:1 E4:1 G4:1"],
+    CODA :["C5:6","D5:6","B4:6","A4:3 r:3"],
+  },
+};
+function melodyBars(m,easy){
+  const D=MELO[m];
+  const a=end=>[...D.P1,...D.P1,...(easy?D.P3e:D.P3),...(easy?D.P4e:D.P4),end];
+  return [...D.INTRO, ...a(D.END_PICK), ...a(D.END_HOME), ...D.MB, D.B_END1, ...D.MB, D.B_END2, ...a(D.END_HOME), ...D.CODA];
 }
 // 화음
 const CA = ['Am','C','G','Am','Am','C','G','Am','Am','Dm','F','Am','C','Am','G','Em'];
@@ -368,27 +406,43 @@ const XE = {Am:'A4',C:'C5',G:'G4',F:'F4',Dm:'D5',E:'E4',Em:'E4'};
 const XH = {Am:['A4','C5','E5'],C:['C5','E5','G5'],G:['G4','B4','D5'],F:['F4','A4','C5'],Dm:['D4','F4','A4'],E:['E4','B4','E5'],Em:['E4','G4','B4']};
 const LAST = NBARS-1;
 
-const BARS = {
-  mel:  melodyBars(false),
-  melE: melodyBars(true),
-  lh:   gen((i,s,l,c)=> i===LAST ? `${LH[c]}:2 r:2 r:2` : `${LH[c]}:6`),
-  vlnE: gen((i,s,l,c)=>{const p=VE[c]; if(i===LAST) return `${p}:2 r:2 r:2`; if(s.key==='coda'||isB(s)) return `${p}:6`; return `${p}:2 ${p}:2 ${p}:2`;}),
-  xyE:  gen((i,s,l,c)=> `${XE[c]}:2 r:2 r:2`),
-  xyH:  gen((i,s,l,c)=>{ if(i===LAST) return `A4:2 r:2 r:2`; const a=XH[c]; return `${a[0]}:2 ${a[1]}:2 ${a[2]}:2`;}),
-  tbE:  gen(()=> `X:2 r:2 r:2`),
-  tbH:  gen((i,s,l)=>{
-          if(s.key==='intro') return l<3?`X:2 r:2 r:2`:`S:6`;
-          if(s.key==='coda') return l<3?`S:6`:`X:2 r:2 r:2`;
-          if(l%4===3) return `S:6`;
-          return isB(s)?`X:2 r:2 r:2`:`X:2 X:2 X:2`; }),
-  csE:  gen((i)=> i===LAST?`X:2 r:2 r:2`:`X:2 X:2 X:2`),
-  csH:  null,
+function buildBars(m){
+  const t = m==='68';
+  const endHit = p => t ? `${p}:3 r:3` : `${p}:2 r:2 r:2`;
+  const B = {
+    mel:  melodyBars(m,false),
+    melE: melodyBars(m,true),
+    lh:   gen((i,s,l,c)=> i===LAST ? endHit(LH[c]) : `${LH[c]}:6`),
+    vlnE: gen((i,s,l,c)=>{const p=VE[c]; if(i===LAST) return endHit(p); if(s.key==='coda'||isB(s)) return `${p}:6`; return t?`${p}:3 ${p}:3`:`${p}:2 ${p}:2 ${p}:2`;}),
+    xyE:  gen((i,s,l,c)=> endHit(XE[c])),
+    xyH:  gen((i,s,l,c)=>{ if(i===LAST) return endHit('A4'); const a=XH[c]; return t?`${a[0]}:2 ${a[1]}:1 ${a[2]}:2 ${a[1]}:1`:`${a[0]}:2 ${a[1]}:2 ${a[2]}:2`;}),
+    tbE:  gen(()=> endHit('X')),
+    tbH:  gen((i,s,l)=>{
+            if(s.key==='intro') return l<3?endHit('X'):`S:6`;
+            if(s.key==='coda') return l<3?`S:6`:endHit('X');
+            if(l%4===3) return `S:6`;
+            if(t) return isB(s)?`X:3 X:3`:`X:2 X:1 X:2 X:1`;
+            return isB(s)?`X:2 r:2 r:2`:`X:2 X:2 X:2`; }),
+    csE:  gen((i)=> i===LAST?endHit('X'):(t?`X:3 X:3`:`X:2 X:2 X:2`)),
+  };
+  B.csH = gen((i,s,l)=>{
+    if(s.key==='intro') return l<3?(t?`X:2 X:1 X:2 X:1`:`X:2 X:2 X:2`):(t?`r:3 r:1 X:1 X:1`:`r:4 X:1 X:1`);
+    return B.mel[i].split(/\s+/).map(x=>{const [p,d]=x.split(':');return (p==='r'?'r':'X')+':'+d;}).join(' ');
+  });
+  B.melR = B.mel.slice();            // 리코더 도전 = 주선율 (B에서 쉼)
+  for(const key in ORCH){
+    const o=ORCH[key]; if(!B[key]) continue;
+    B[key]=B[key].map((str,i)=>{ const sec=secOf(i); return ((o.secs&&o.secs.includes(sec.key))||(o.bars&&o.bars.includes(i)))?'r:6':str; });
+  }
+  return B;
+}
+/* 편성표: 이 파트가 쉬는 구간. 영상(초등 6학년 교실 합주)의 흐름을 참고:
+   전주는 타악기가 먼저 → 3마디부터 바이올린·실로폰, B는 실로폰·현악기·피아노만(조용히), B′부터 모두 */
+const ORCH = {
+  melR:{secs:['B1']}, melE:{secs:['B1']},
+  vlnE:{bars:[0,1]}, xyE:{bars:[0,1]}, xyH:{bars:[0,1]},
+  tbE:{secs:['B1']}, tbH:{secs:['B1']}, csE:{secs:['B1']}, csH:{secs:['B1']},
 };
-const MEL = BARS.mel;
-BARS.csH = gen((i,s,l)=>{
-  if(s.key==='intro') return l<3?`X:2 X:2 X:2`:`r:4 X:1 X:1`;
-  return MEL[i].split(/\s+/).map(t=>{const [p,d]=t.split(':');return (p==='r'?'r':'X')+':'+d;}).join(' ');
-});
 
 function parseBars(arr){
   return arr.map((str,bi)=>{
@@ -397,12 +451,20 @@ function parseBars(arr){
     return evs;
   });
 }
-const PARSED = {}; for(const k in BARS) PARSED[k]=parseBars(BARS[k]);
+let PARSED = {}, FLAT = {}, BGM = {};
 function flatten(key){
   const out=[]; PARSED[key].forEach((evs,bar)=>evs.forEach((e,j)=>out.push({bar,j,pos:e.pos,d:e.d,p:e.p,beat:bar*3+e.pos/2,dur:e.d/2})));
   return out;
 }
-const FLAT = {}; for(const k in PARSED) FLAT[k]=flatten(k);
+/* 박자에 맞춰 악보·소리 데이터를 다시 만든다 (buildBGM은 아래에 있음) */
+function setMeterData(m){
+  METER = (m==='68')?'68':'34';
+  const B=buildBars(METER);
+  PARSED={}; for(const k in B) PARSED[k]=parseBars(B[k]);
+  FLAT={}; for(const k in PARSED) FLAT[k]=flatten(k);
+  BGM=buildBGM(METER);
+}
+const COUNT_CLICKS = () => METER==='68' ? [0,1.5] : [0,1,2];
 
 /* 악기 정의 */
 const INSTR = [
@@ -411,7 +473,7 @@ const INSTR = [
     hard:{desc:'양손: 주선율 + 왼손 베이스',staves:[['treble','mel'],['bass','lh']]}},
   {id:'recorder',name:'리코더',badge:'리',color:'#16a34a',voice:'recorder',
     easy:{desc:'주선율 (높은 레까지)',staves:[['treble','melE']]},
-    hard:{desc:'주선율 전체 (높은 미·파 포함)',staves:[['treble','mel']]}},
+    hard:{desc:'주선율 전체 (높은 미·파 포함)',staves:[['treble','melR']]}},
   {id:'violin',name:'바이올린',badge:'바',color:'#b45309',voice:'violin',
     easy:{desc:'개방현 (솔·레·라·미 줄)',staves:[['treble','vlnE']]},
     hard:{desc:'주선율',staves:[['treble','mel']]}},
@@ -482,46 +544,53 @@ const SYN = {
 /* BGM 이벤트 만들기 */
 const PADV = {Am:[57,60,64],C:[55,60,64],G:[55,59,62],F:[53,57,60],Dm:[53,57,62],E:[56,59,64],Em:[55,59,64]};
 const ROOT = {Am:45,C:48,G:43,F:41,Dm:50,E:40,Em:40};
-const BGM = {drums:[],bass:[],pad:[],lead:[],click:[]};
-(function buildBGM(){
+function buildBGM(m){
+  const t = m==='68';
+  const BG = {drums:[],bass:[],pad:[],lead:[],click:[]};
   for(let i=0;i<NBARS;i++){
     const s=secOf(i), l=i-s.start, c=CHORDS[i], b=i*3, r=ROOT[c];
-    const D=(beat,type,v=1)=>BGM.drums.push({beat,dur:0.5,type,v});
-    // click
-    for(let k=0;k<3;k++) BGM.click.push({beat:b+k,dur:0.2,type:'click',acc:k===0});
+    const D=(beat,type,v=1)=>BG.drums.push({beat,dur:0.5,type,v});
+    // 박자 소리: 3/4는 3번, 6/8은 큰 박 2번
+    if(t){ BG.click.push({beat:b,dur:0.2,type:'click',acc:true}); BG.click.push({beat:b+1.5,dur:0.2,type:'click',acc:false}); }
+    else for(let k=0;k<3;k++) BG.click.push({beat:b+k,dur:0.2,type:'click',acc:k===0});
     if(s.key==='coda'){
       D(b,'kick',1);D(b,'crash',1);D(b,'tom',0.8);
-      const last=i===LAST, dur=last?1:3;
-      BGM.bass.push({beat:b,dur,m:r,type:'bass'});
-      BGM.pad.push({beat:b,dur,notes:PADV[c],stac:last,type:'pad'});
-      if(!last){D(b+1,'tom',0.5);D(b+2,'tom',0.6);}
+      const last=i===LAST, dur=last?(t?1.5:1):3;
+      BG.bass.push({beat:b,dur,m:r,type:'bass'});
+      BG.pad.push({beat:b,dur,notes:PADV[c],stac:last,type:'pad'});
+      if(!last){ if(t) D(b+1.5,'tom',0.6); else {D(b+1,'tom',0.5);D(b+2,'tom',0.6);} }
       continue;
     }
     if(s.key==='intro'){
-      for(let k=0;k<6;k++) BGM.bass.push({beat:b+k/2,dur:0.45,m:r,type:'bass',v:k%3===0?1:0.75});
-      if(l>=2) for(let k=0;k<6;k++) BGM.pad.push({beat:b+k/2,dur:0.4,notes:PADV[c],stac:true,type:'pad',v:k%3===0?1:0.7});
-      if(l<2){D(b,'kick');D(b+2,'tom',0.7);}
-      else if(l===2){D(b,'kick');D(b+1,'snare',0.5);D(b+2,'snare',0.5);for(let k=0;k<6;k++)D(b+k/2,'hat',0.7);}
+      for(let k=0;k<6;k++) BG.bass.push({beat:b+k/2,dur:0.45,m:r,type:'bass',v:k%3===0?1:0.75});
+      if(l>=2) for(let k=0;k<6;k++) BG.pad.push({beat:b+k/2,dur:0.4,notes:PADV[c],stac:true,type:'pad',v:k%3===0?1:0.7});
+      if(l<2){D(b,'kick'); D(t?b+1.5:b+2,'tom',0.7);}
+      else if(l===2){D(b,'kick'); if(t) D(b+1.5,'snare',0.6); else {D(b+1,'snare',0.5);D(b+2,'snare',0.5);} for(let k=0;k<6;k++)D(b+k/2,'hat',0.7);}
       else {for(let k=0;k<6;k++) D(b+k/2,'snare',0.35+k*0.12); D(b,'kick');}
       continue;
     }
     if(l===0) D(b,'crash',0.9);
     if(isDrive(s)){
-      for(let k=0;k<6;k++) BGM.bass.push({beat:b+k/2,dur:0.45,m:r,type:'bass',v:k%3===0?1:0.72});
-      for(let k=0;k<6;k++) BGM.pad.push({beat:b+k/2,dur:0.4,notes:PADV[c],stac:true,type:'pad',v:k===0?1:(k===3?0.85:0.62)});
-      D(b,'kick',1); D(b+1,'snare',0.45); D(b+2,'snare',0.45);
-      for(let k=0;k<6;k++) D(b+k/2,'hat',k%2?0.5:0.8);
+      for(let k=0;k<6;k++) BG.bass.push({beat:b+k/2,dur:0.45,m:r,type:'bass',v:k%3===0?1:0.72});
+      for(let k=0;k<6;k++) BG.pad.push({beat:b+k/2,dur:0.4,notes:PADV[c],stac:true,type:'pad',v:k===0?1:(k===3?0.85:0.62)});
+      if(t){ D(b,'kick',1); D(b+1.5,'snare',0.6); D(b+2.5,'kick',0.5); }
+      else { D(b,'kick',1); D(b+1,'snare',0.45); D(b+2,'snare',0.45); }
+      for(let k=0;k<6;k++) D(b+k/2,'hat',(t?k%3===0:k%2===0)?0.8:0.5);
       if(l===15){D(b+1.5,'snare',0.6);D(b+2,'snare',0.75);D(b+2.5,'snare',0.9);}
     } else { // B (서정적)
-      BGM.bass.push({beat:b,dur:2,m:r,type:'bass'}); BGM.bass.push({beat:b+2,dur:1,m:r+7,type:'bass',v:0.8});
-      BGM.pad.push({beat:b,dur:3,notes:PADV[c],stac:false,type:'pad'});
-      D(b,'kick',0.7); D(b+1,'hat',0.6); D(b+2,'hat',0.6);
+      if(t){ BG.bass.push({beat:b,dur:1.5,m:r,type:'bass'}); BG.bass.push({beat:b+1.5,dur:1.5,m:r+7,type:'bass',v:0.8}); }
+      else { BG.bass.push({beat:b,dur:2,m:r,type:'bass'}); BG.bass.push({beat:b+2,dur:1,m:r+7,type:'bass',v:0.8}); }
+      BG.pad.push({beat:b,dur:3,notes:PADV[c],stac:false,type:'pad'});
+      D(b,'kick',0.7);
+      if(t) D(b+1.5,'hat',0.6); else { D(b+1,'hat',0.6); D(b+2,'hat',0.6); }
       if(l===15){D(b+1,'snare',0.5);D(b+1.5,'snare',0.6);D(b+2,'snare',0.75);D(b+2.5,'snare',0.9);}
     }
   }
-  for(const e of FLAT.mel) if(e.p!=='r') BGM.lead.push({beat:e.beat,dur:e.dur,m:midiOf(e.p),type:'lead'});
-  for(const k in BGM) BGM[k].sort((a,b)=>a.beat-b.beat);
-})();
+  for(const e of FLAT.mel) if(e.p!=='r') BG.lead.push({beat:e.beat,dur:e.dur,m:midiOf(e.p),type:'lead'});
+  for(const k in BG) BG[k].sort((a,b)=>a.beat-b.beat);
+  return BG;
+}
+setMeterData((()=>{try{return JSON.parse(localStorage.getItem('pirates.meter'))||'34';}catch(e){return '34';}})());
 
 function playEv(trk,ev,t,dsec,rate){
   const bus=AU.bus[trk==='part'?'part':trk];
@@ -556,7 +625,8 @@ function partEvents(id,level){
 }
 /* 교사용 총보: 모든 악기 */
 const SCORE_ALL = [
-  {clef:'treble',key:'mel', inst:'piano',   voice:'piano',   label:'주선율',      sub:'피아노·리코더 도전·바이올린 도전'},
+  {clef:'treble',key:'mel', inst:'piano',   voice:'piano',   label:'주선율',      sub:'피아노·바이올린 도전'},
+  {clef:'treble',key:'melR',inst:'recorder',voice:'recorder',label:'리코더 도전'},
   {clef:'treble',key:'melE',inst:'recorder',voice:'recorder',label:'리코더 기본'},
   {clef:'treble',key:'vlnE',inst:'violin',  voice:'violin',  label:'바이올린 기본'},
   {clef:'treble',key:'xyE', inst:'xylo',    voice:'xylo',    label:'실로폰 기본'},
@@ -597,8 +667,9 @@ function outLat(){const c=AU.ctx; if(!c) return 0.05; const l=(c.baseLatency||0)
 function eToCtx(e){
   const perf=clock.t0+(e-clock.e0)/rate()*1000; const c=AU.ctx;
   let ts=null; try{ts=c.getOutputTimestamp&&c.getOutputTimestamp();}catch(err){}
-  if(ts&&ts.performanceTime>0&&ts.contextTime>0&&Math.abs(c.currentTime-ts.contextTime)<1) return ts.contextTime+(perf-ts.performanceTime)/1000;
-  return c.currentTime+(perf-performance.now())/1000-outLat();
+  const adv=(UI.syncMs||0)/1000; // 스피커가 늦게 소리 내는 만큼 미리 보낸다
+  if(ts&&ts.performanceTime>0&&ts.contextTime>0&&Math.abs(c.currentTime-ts.contextTime)<1) return ts.contextTime+(perf-ts.performanceTime)/1000-adv;
+  return c.currentTime+(perf-performance.now())/1000-outLat()-adv;
 }
 function emitRange(s0,s1,eStart){
   const list=[];
@@ -616,7 +687,7 @@ function emitRange(s0,s1,eStart){
 }
 function schedRange(e0,e1){
   if(e0<clock.C && (sched.bgmOn||sched.partOn)){
-    for(let k=Math.max(0,Math.ceil(e0));k<Math.min(e1,clock.C);k++){const t=eToCtx(k);if(t>=AU.ctx.currentTime-0.03) SYN.click(Math.max(t,AU.ctx.currentTime),k===0,AU.bus.click);}
+    for(const k of COUNT_CLICKS()){ if(k<e0||k>=e1||k>=clock.C) continue; const t=eToCtx(k); if(t>=AU.ctx.currentTime-0.03) SYN.click(Math.max(t,AU.ctx.currentTime),k===0,AU.bus.click); }
   }
   const a=Math.max(e0,clock.C); if(a>=e1) return;
   let rA=clock.S+(a-clock.C); const rB=clock.S+(e1-clock.C);
@@ -631,7 +702,7 @@ function schedRange(e0,e1){
 }
 function schedTick(){
   if(!AU.ctx || !clock.playing || !(sched.bgmOn||sched.partOn)){ sched.lastE=null; return; }
-  const now=performance.now(); const e1=elapsedAt(now+(LOOK+outLat())*1000);
+  const now=performance.now(); const e1=elapsedAt(now+(LOOK+outLat()+Math.max(0,(UI.syncMs||0)/1000))*1000);
   const e0 = sched.lastE==null ? elapsedAt(now) : sched.lastE;
   if(e1>e0) schedRange(e0,e1);
   sched.lastE=Math.max(e1, e0);
@@ -711,7 +782,7 @@ function renderStaff(container, staves, instId, opts){
       const yOf=step=>bot-(step-sc.bottomStep)*LS/2;
       const L0=labW;
       // 악기 이름
-      if(stv.label){
+      if(stv.label && hasLab){
         const on=UI.hear&&UI.hear.has(key);
         s+=`<text class="slab" x="${L0-0.6*LS}" y="${mid+(stv.sub?0:0.5*LS)}" font-size="${1.45*LS}" text-anchor="end">${on?'🔊 ':''}${esc(stv.label)}</text>`;
         if(stv.sub) s+=`<text class="ssub" x="${L0-0.6*LS}" y="${mid+1.5*LS}" font-size="${1.05*LS}" text-anchor="end">${esc(stv.sub)}</text>`;
@@ -727,8 +798,9 @@ function renderStaff(container, staves, instId, opts){
       else s+=`<rect class="rest" x="${L0+0.9*LS}" y="${mid-LS}" width="${0.35*LS}" height="${2*LS}"/><rect class="rest" x="${L0+1.6*LS}" y="${mid-LS}" width="${0.35*LS}" height="${2*LS}"/>`;
       if(r0===0){
         const tx=L0+3.7*LS;
-        if(sc.perc){s+=`<text class="ts" x="${tx}" y="${mid-0.15*LS}" font-size="${1.6*LS}" text-anchor="middle">3</text><text class="ts" x="${tx}" y="${mid+1.35*LS}" font-size="${1.6*LS}" text-anchor="middle">4</text>`;}
-        else {s+=`<text class="ts" x="${tx}" y="${st+1.85*LS}" font-size="${2.55*LS}" text-anchor="middle">3</text><text class="ts" x="${tx}" y="${st+3.85*LS}" font-size="${2.55*LS}" text-anchor="middle">4</text>`;}
+        const [tn,td]=METER==='68'?['6','8']:['3','4'];
+        if(sc.perc){s+=`<text class="ts" x="${tx}" y="${mid-0.15*LS}" font-size="${1.6*LS}" text-anchor="middle">${tn}</text><text class="ts" x="${tx}" y="${mid+1.35*LS}" font-size="${1.6*LS}" text-anchor="middle">${td}</text>`;}
+        else {s+=`<text class="ts" x="${tx}" y="${st+1.85*LS}" font-size="${2.55*LS}" text-anchor="middle">${tn}</text><text class="ts" x="${tx}" y="${st+3.85*LS}" font-size="${2.55*LS}" text-anchor="middle">${td}</text>`;}
       }
       for(let b=r0;b<r1;b++){
         const mx=prefix+(b-r0)*mw;
@@ -792,9 +864,17 @@ function drawBar(evs, g){
   let s='';
   const rx=0.62*LS, ry=0.46*LS;
   // 8분음표 묶기
-  const beamPair=new Set();
-  for(let j=0;j<evs.length-1;j++){const a=evs[j],c=evs[j+1]; if(a.d===1&&c.d===1&&a.p!=='r'&&c.p!=='r'&&a.pos%2===0&&c.pos===a.pos+1){beamPair.add(j);j++;}}
-  const inPair=j=>beamPair.has(j)||beamPair.has(j-1);
+  const unit=METER==='68'?3:2; const grpOf=[];
+  for(let j=0;j<evs.length;){
+    const e=evs[j];
+    if(e.d===1&&e.p!=='r'){
+      const g=[j]; let k=j+1;
+      while(k<evs.length&&evs[k].d===1&&evs[k].p!=='r'&&evs[k].pos===evs[k-1].pos+1&&Math.floor(evs[k].pos/unit)===Math.floor(e.pos/unit)){g.push(k);k++;}
+      if(g.length>1) for(const x of g) grpOf[x]=g;
+      j=k;
+    } else j++;
+  }
+  const inPair=j=>!!grpOf[j];
   const yN=e=>sc.perc?mid:yOf(stepOf(e.p));
   const stUp=e=>sc.perc?true:stepOf(e.p)<sc.midStep;
   const fullRest=evs.length===1&&evs[0].p==='r';
@@ -804,7 +884,7 @@ function drawBar(evs, g){
     const id=`n${si}_${b}_${j}`;
     const y=yN(e);
     let up=stUp(e);
-    if(inPair(j)){const k=beamPair.has(j)?j:j-1; const o=evs[k+(k===j?1:0)===j?k+1:k]; const avg=sc.perc?0:(stepOf(evs[k].p)+stepOf(evs[k+1].p))/2; up=sc.perc?true:avg<sc.midStep;}
+    if(inPair(j)){const g=grpOf[j]; const avg=sc.perc?0:g.reduce((a,x)=>a+stepOf(evs[x].p),0)/g.length; up=sc.perc?true:avg<sc.midStep;}
     let ns=`<g class="nt" id="${id}">`;
     // 덧줄
     if(!sc.perc){const step=stepOf(e.p);
@@ -817,7 +897,7 @@ function drawBar(evs, g){
       if(hollow) ns+=`<circle class="hol" cx="${x}" cy="${y}" r="${0.8*LS}"/>`;
     } else if(sc.perc && e.p==='S'){
       const k=0.6*LS; ns+=`<path class="${hollow?'hol':''}" d="M${x-k},${y} L${x},${y-k} L${x+k},${y} L${x},${y+k} Z"/>`;
-      ns+=`<path class="fl" d="M${x-1.3*LS},${y-4.6*LS} q${0.33*LS},${-0.5*LS} ${0.65*LS},0 t${0.65*LS},0 t${0.65*LS},0 t${0.65*LS},0"/>`;
+      ns+=`<path class="fl" d="M${x-1.3*LS},${y-4.0*LS} q${0.33*LS},${-0.5*LS} ${0.65*LS},0 t${0.65*LS},0 t${0.65*LS},0 t${0.65*LS},0"/>`;
     } else {
       ns+=`<ellipse class="${hollow?'hol':''}" cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(-20 ${x} ${y})"/>`;
     }
@@ -826,17 +906,12 @@ function drawBar(evs, g){
     // 기둥 (점2분/2분/4분/8분 모두)
     const sx=up?x+rx-0.6:x-rx+0.6;
     if(inPair(j)){
-      if(beamPair.has(j)){
-        const a=e,c=evs[j+1]; const xa=xOf(a.pos), xc=xOf(c.pos);
-        const ya=yN(a), yc=yN(c);
-        const tip=up?Math.min(ya,yc)-3.3*LS:Math.max(ya,yc)+3.3*LS;
-        const sxa=up?xa+rx-0.6:xa-rx+0.6, sxc=up?xc+rx-0.6:xc-rx+0.6;
-        ns+=`<line class="stem" x1="${sxa}" x2="${sxa}" y1="${ya}" y2="${tip}"/>`;
-        ns+=`<rect x="${sxa-0.6}" y="${up?tip:tip-0.5*LS}" width="${sxc-sxa+1.2}" height="${0.5*LS}"/>`;
-      } else {
-        const a=evs[j-1]; const xa=xOf(a.pos); const ya=yN(a); const yc=y;
-        const tip=up?Math.min(ya,yc)-3.3*LS:Math.max(ya,yc)+3.3*LS;
-        ns+=`<line class="stem" x1="${sx}" x2="${sx}" y1="${y}" y2="${tip}"/>`;
+      const g=grpOf[j]; const ys=g.map(x=>yN(evs[x]));
+      const tip=up?Math.min(...ys)-3.3*LS:Math.max(...ys)+3.3*LS;
+      ns+=`<line class="stem" x1="${sx}" x2="${sx}" y1="${y}" y2="${tip}"/>`;
+      if(g[0]===j){
+        const xl=xOf(evs[g[g.length-1]].pos); const sxl=up?xl+rx-0.6:xl-rx+0.6;
+        ns+=`<rect x="${sx-0.6}" y="${up?tip:tip-0.5*LS}" width="${sxl-sx+1.2}" height="${0.5*LS}"/>`;
       }
     } else if(e.d<6 || sc.perc){
       const tip=up?y-3.4*LS:y+3.4*LS;
@@ -998,6 +1073,21 @@ function buildHear(){
   }
   updateExtra();
 }
+/* 파트가 마디마다 연주하는지 (쉬는 구간 안내용) */
+function partPlays(id,level){
+  const pi=partInfo(id,level); if(!pi) return null;
+  const out=[]; for(let b=0;b<NBARS;b++) out.push(pi.lv.staves.some(([c,k])=>PARSED[k][b].some(e=>e.p!=='r')));
+  return out;
+}
+function restInfo(pos){
+  if(UI.role!=='student'||!UI.part) return '';
+  const pl=partPlays(UI.part.id,UI.part.level); if(!pl) return '';
+  const bar=Math.min(NBARS-1,Math.floor(pos/3)); if(pl[bar]) return '';
+  let n=bar; while(n<NBARS&&!pl[n]) n++;
+  if(n>=NBARS) return '<span class="rest-note">🤫 끝까지 쉬어요</span>';
+  const left=n-bar;
+  return `<span class="rest-note">🤫 쉬어요 · <b>${left}</b>마디 뒤 시작</span>`;
+}
 function choosePart(id,level){
   stopAll(); clearTimeout(previewTimer);
   UI.part={id,level}; store('part',UI.part);
@@ -1049,7 +1139,7 @@ function where(pos){
 function frame(){
   requestAnimationFrame(frame);
   const now=performance.now();
-  const e=elapsedAt(now-(UI.syncMs||0));
+  const e=elapsedAt(now);
   let pos=songAt(e);
   // 끝까지 갔을 때
   if(clock.playing && !clock.loop && pos>=TOTAL){
@@ -1058,7 +1148,7 @@ function frame(){
     pos=Math.min(pos,TOTAL-0.001);
   }
   const R=UI.render;
-  const whereHtml=where(pos);
+  const whereHtml=where(pos)+restInfo(pos);
   const wEl=UI.role==='teacher'?$('tWhere'):$('sWhere');
   if(wEl._h!==whereHtml){wEl.innerHTML=whereHtml;wEl._h=whereHtml;}
   // 준비 박/카운트다운
@@ -1066,7 +1156,7 @@ function frame(){
   let ovHtml='';
   if(clock.playing && e<clock.C){
     if(e<0){const sec=Math.ceil(-e/rate()); ovHtml=`<div class="msg">곧 시작해요<br><span style="font-size:56px;color:var(--accent)">${sec}</span></div>`;}
-    else ovHtml=`<div class="num">${Math.max(1,clock.C-Math.floor(e))}</div>`;
+    else ovHtml=`<div class="num">${METER==='68'?Math.max(1,2-Math.floor(e/1.5)):Math.max(1,clock.C-Math.floor(e))}</div>`;
   } else if(!clock.playing && UI.endShown && now-UI.endShown<3500){
     ovHtml=`<div class="msg endmsg">🎉 멋진 합주였어요!</div>`;
   }
@@ -1131,7 +1221,7 @@ function tPlay(){
   clock.loop=loopRange();
   if(clock.loop && (S<clock.loop.a||S>=clock.loop.b)) S=clock.loop.a;
   clock.playing=true; anchorNow(S,$('tCount').checked?3:0);
-  clock.t0=performance.now()+120+outLat()*1000;
+  clock.t0=performance.now()+120+outLat()*1000+Math.max(0,UI.syncMs||0);
   bumpVer(); stopAll(); broadcast(); refreshTButtons();
 }
 function tPause(){
@@ -1163,12 +1253,35 @@ function tSetSection(){
 }
 function refreshTButtons(){ $('tPlay').disabled=clock.playing; $('tPause').disabled=!clock.playing; }
 
-/* 시작 코드 (연결이 안 되는 기기용): [빠르기 1자리][구간 1자리][시각 3자리] */
+/* 박자 바꾸기 (3/4 ↔ 6/8) */
+function tempoLabel(t){ return METER==='68' ? `♩.=${Math.round(t/1.5)}` : `♩=${t}`; }
+function fillTempos(){
+  for(const sel of [$('tTempo'),$('oTempo')]){
+    const cur=sel.value||String(clock.tempo); sel.innerHTML='';
+    for(const t of TEMPOS){const o=document.createElement('option');o.value=t;o.textContent=tempoLabel(t)+(t===DEFAULT_TEMPO?' (보통)':t<DEFAULT_TEMPO?' 느리게':' 빠르게');sel.appendChild(o);}
+    sel.value=String(clock.tempo||cur);
+  }
+}
+function meterUI(){
+  for(const id of ['tMeter','oMeter']) setSeg(id,'m',METER);
+  $('brandSub').textContent='우리 반 합주 · 가단조 · '+(METER==='68'?'6/8박자':'3/4박자');
+}
+function setMeter(m,fromRemote){
+  m=(m==='68')?'68':'34'; if(m===METER) return;
+  if(!fromRemote && clock.playing){ if(UI.role==='teacher') tPause(); else localPause(); }
+  stopAll(); clearTimeout(previewTimer);
+  setMeterData(m); store('meter',m);
+  if(UI.part) sched.partEvs=partEvents(UI.part.id,UI.part.level);
+  updateExtra(); fillTempos(); meterUI(); drawScore();
+  if(!fromRemote && UI.role==='teacher'){ bumpVer(); broadcast(); }
+}
+
+/* 시작 코드 (연결이 안 되는 기기용): [박자 3|6][빠르기 1자리][구간 1자리][시각 3자리] */
 function makeCode(){
   ensureAudio();
   const T=Math.ceil((Date.now()+15000)/1000);
   const ti=Math.max(0,TEMPOS.indexOf(clock.tempo)); const si=Math.max(0,['all',...SECTIONS.map(s=>s.key)].indexOf($('tSec').value));
-  const code=`${ti+1}${si}${String(T%1000).padStart(3,'0')}`;
+  const code=`${METER==='68'?6:3}${ti+1}${si}${String(T%1000).padStart(3,'0')}`;
   // 교사도 같은 시각에 시작
   stopAll();
   let S=selStart(); clock.loop=loopRange(); if(clock.loop) S=clock.loop.a;
@@ -1179,8 +1292,9 @@ function makeCode(){
 }
 function refreshCode(){ $('tCodeBox').classList.add('hidden'); }
 function applyCode(code){
-  const m=/^(\d)(\d)(\d{3})$/.exec(code.trim()); if(!m) return '숫자 5자리를 넣어 주세요.';
-  const ti=+m[1]-1, si=+m[2], s3=+m[3];
+  const m=/^([36])(\d)(\d)(\d{3})$/.exec(code.trim()); if(!m) return '숫자 6자리를 넣어 주세요.';
+  setMeter(m[1]==='6'?'68':'34',true);
+  const ti=+m[2]-1, si=+m[3], s3=+m[4];
   if(!TEMPOS[ti]) return '코드가 맞지 않아요.';
   const keys=['all',...SECTIONS.map(s=>s.key)]; if(si>=keys.length) return '코드가 맞지 않아요.';
   const nowS=Date.now()/1000; let T=Math.floor(nowS/1000)*1000+s3;
@@ -1200,7 +1314,7 @@ function applyCode(code){
    ========================================================= */
 let lastBroadcast=0;
 let snapAt=0;
-function snapshot(){snapAt=performance.now();return {v:1,ver:clock.ver,playing:clock.playing,S:clock.S,C:clock.C,e:elapsedAt(performance.now()),tempo:clock.tempo,loop:clock.loop};}
+function snapshot(){snapAt=performance.now();return {v:1,ver:clock.ver,playing:clock.playing,S:clock.S,C:clock.C,e:elapsedAt(performance.now()),tempo:clock.tempo,loop:clock.loop,m:METER};}
 
 /* ---- 계정 없이 쓰는 연결 (MQTT 공개 서버) ---- */
 const NET={on:false,ok:false,code:null,cid:null,client:null,rtt:0.2,peers:{},broker:'',err:'',off:null,syncs:[]};
@@ -1291,6 +1405,7 @@ function applyRemote(d,lat,retained){
   if(UI.role==='teacher') return;
   if(d.gone){ UI.lastTeacherMsg=0; if(clock.playing){clock.playing=false;anchorNow(songNow(),0);stopAll();} updateConn(); updateSolo(); return; }
   if(!retained) UI.lastTeacherMsg=performance.now();
+  if(d.m==='34'||d.m==='68') setMeter(d.m,true);
   const ver=num(d.ver,0), playing=!!d.playing, S=Math.max(0,Math.min(TOTAL,num(d.S,0))), C=Math.max(0,Math.min(8,num(d.C,0)));
   const e=num(d.e,0), tempo=Math.max(40,Math.min(240,num(d.tempo,DEFAULT_TEMPO)));
   let loop=null; if(d.loop&&typeof d.loop==='object'){const a=num(d.loop.a,0),b=num(d.loop.b,0); if(b>a) loop={a:Math.max(0,a),b:Math.min(TOTAL,b)};}
@@ -1349,7 +1464,7 @@ function updateSolo(){
   $('sSolo').classList.toggle('hidden',!show);
 }
 /* 혼자 연습 조작 */
-function localPlay(){ensureAudio(); if(clock.playing) return; let S=clock.S; if(S>=TOTAL-0.01) S=0; clock.loop=null; clock.tempo=+$('oTempo').value||DEFAULT_TEMPO; clock.playing=true; anchorNow(S,3); clock.t0=performance.now()+120+outLat()*1000; bumpVer(); stopAll();}
+function localPlay(){ensureAudio(); if(clock.playing) return; let S=clock.S; if(S>=TOTAL-0.01) S=0; clock.loop=null; clock.tempo=+$('oTempo').value||DEFAULT_TEMPO; clock.playing=true; anchorNow(S,3); clock.t0=performance.now()+120+outLat()*1000+Math.max(0,UI.syncMs||0); bumpVer(); stopAll();}
 function localPause(S){ if(S==null) S=songNow(); clock.playing=false; anchorNow(S,0); bumpVer(); stopAll(); if(S===0) UI.lastRow=-1; }
 
 /* 학생 입장 안내 (반 코드, QR) */
@@ -1358,6 +1473,18 @@ function refreshJoin(){
   const b=$('tJoin'); if(b) b.classList.toggle('hidden',!(UI.role==='teacher'&&NET.on));
   const cj=$('sJoin'); if(cj) cj.classList.toggle('hidden',!(UI.role==='student'&&UI.hosted));
   const ci=$('sJoinCode'); if(ci && NET.code && document.activeElement!==ci) ci.value=NET.code;
+}
+function openOrch(){
+  const rows=[];
+  let h='<tr><th>악기</th>'+SECTIONS.map(s=>`<th>${esc(s.name)}<br><small>${s.start+1}~${s.end}</small></th>`).join('')+'</tr>';
+  for(const ins of INSTR) for(const lv of ['easy','hard']){
+    const pl=partPlays(ins.id,lv);
+    h+=`<tr><td><span style="color:${ins.color}">●</span> ${ins.name} ${lv==='easy'?'기본':'도전'}</td>`;
+    for(const s of SECTIONS){ let n=0; for(let b=s.start;b<s.end;b++) if(pl[b]) n++;
+      h+= n===0?'<td>–</td>' : n===s.bars?'<td class="on">●</td>':`<td class="part">◐ ${n}/${s.bars}</td>`; }
+    h+='</tr>';
+  }
+  $('orchTable').innerHTML=h; $('orchModal').classList.remove('hidden');
 }
 async function openJoin(){
   const m=$('joinModal'); m.classList.remove('hidden');
@@ -1405,10 +1532,9 @@ async function initCaps(){
    ========================================================= */
 function init(){
   // 빠르기
-  for(const sel of [$('tTempo'),$('oTempo')]){
-    for(const t of TEMPOS){const o=document.createElement('option');o.value=t;o.textContent=`♩=${t}`+(t===DEFAULT_TEMPO?' (보통)':t<DEFAULT_TEMPO?' 느리게':' 빠르게');sel.appendChild(o);}
-    sel.value=String(DEFAULT_TEMPO);
-  }
+  fillTempos();
+  for(const id of ['tMeter','oMeter']) $(id).addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return; if(id==='oMeter'&&teacherAlive()) return; setMeter(b.dataset.m);});
+  meterUI();
   // 구간
   const ts=$('tSec'); const oa=document.createElement('option');oa.value='all';oa.textContent='전곡';ts.appendChild(oa);
   for(const s of SECTIONS){const o=document.createElement('option');o.value=s.key;o.textContent=`${s.name} (${s.start+1}~${s.end}마디)`;ts.appendChild(o);}
@@ -1425,11 +1551,14 @@ function init(){
   // 악보 타이밍 미세 조절 (기기마다 저장)
   const syncShow=()=>{for(const el of document.querySelectorAll('[data-sync] .v')){const v=UI.syncMs;el.textContent=(v>0?'+':'')+(v/1000).toFixed(3).replace(/0+$/,'').replace(/\.$/,'')+'초';}};
   for(const box of document.querySelectorAll('[data-sync]')){
-    box.innerHTML='<span title="소리보다 악보가 빠르면 늦추기, 느리면 당기기">악보 타이밍</span><button type="button" data-d="-25">◀ 당기기</button><span class="v"></span><button type="button" data-d="25">늦추기 ▶</button>';
-    box.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;UI.syncMs=Math.max(-500,Math.min(500,UI.syncMs+(+b.dataset.d)));store('syncMs',UI.syncMs);syncShow();});
+    box.innerHTML='<span title="스피커 소리가 악보보다 늦게 들리면 늦추기(+), 빨리 들리면 당기기(−). 소리를 미리 보내서 모든 학생 화면이 함께 맞춰져요.">악보 타이밍</span><button type="button" data-d="-25">◀ 당기기</button><span class="v"></span><button type="button" data-d="25">늦추기 ▶</button>';
+    box.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;UI.syncMs=Math.max(-500,Math.min(800,UI.syncMs+(+b.dataset.d)));store('syncMs',UI.syncMs);syncShow();if(clock.playing){stopAll();sched.lastE=null;}});
     box.querySelector('.v').addEventListener('dblclick',()=>{UI.syncMs=0;store('syncMs',0);syncShow();});
   }
   syncShow();
+  $('tOrch').addEventListener('click',openOrch);
+  $('oClose').addEventListener('click',()=>$('orchModal').classList.add('hidden'));
+  $('orchModal').addEventListener('click',ev=>{if(ev.target===$('orchModal'))$('orchModal').classList.add('hidden');});
   $('tJoin').addEventListener('click',openJoin);
   $('jClose').addEventListener('click',()=>$('joinModal').classList.add('hidden'));
   $('joinModal').addEventListener('click',ev=>{if(ev.target===$('joinModal'))$('joinModal').classList.add('hidden');});
